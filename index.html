@@ -365,11 +365,12 @@
     .day-week { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; } /* PL: Pokaż dzień tygodnia i liczbę wydatków. | ES-CO: Muestra día de la semana y cantidad de gastos. */
     .day-total { text-align: right; } /* PL: Wyrównaj kwoty dnia do prawej. | ES-CO: Alinea los importes del día a la derecha. */
     .day-total b { display: block; font-size: 12px; } /* PL: Ustaw widoczny zapis sumy. | ES-CO: Da formato al total diario. */
-    .day-total small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; } /* PL: Opisz dzienny limit budżetu. | ES-CO: Indica el límite diario del presupuesto. */
-    .budget-track { width: 70px; height: 3px; margin: 7px 0 0 auto; overflow: hidden; background: #dfe5df; } /* PL: Przygotuj pasek pokazujący zużycie budżetu. | ES-CO: Prepara la barra de uso del presupuesto. */
-    .budget-track span { display: block; height: 100%; background: var(--orange); } /* PL: Wypełnij pasek proporcją wydatków. | ES-CO: Llena la barra según el gasto acumulado. */
     .expense-panel .section-heading { margin-bottom: 3px; } /* PL: Dosuń nagłówek panelu do listy. | ES-CO: Acerca el encabezado a la lista. */
     .selected-day-label { color: var(--muted); font-size: 10px; white-space: nowrap; } /* PL: Nie zawijaj małego licznika dnia. | ES-CO: Evita partir el contador del día. */
+    .expense-category-filters { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px 0 7px; }
+    .expense-category-filter { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .expense-category-filter[aria-pressed="true"] { border-color: var(--green); background: var(--mint); color: var(--green); }
+    .expense-category-count { opacity: .75; font-variant-numeric: tabular-nums; }
     .expense-list { list-style: none; margin: 0; padding: 0; } /* PL: Usuń domyślne punkty i odstępy listy wydatków. | ES-CO: Quita viñetas y espacios predeterminados. */
     .expense-item { display: grid; grid-template-columns: 34px minmax(0,1fr) max-content; gap: 11px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); } /* PL: Rezerwuj osobną kolumnę na kwoty i nie pozwól opisowi najechać na nie. | ES-CO: Reserva una columna para los importes y evita que la descripción la invada. */
     .expense-copy { min-width: 0; } /* PL: Pozwól kolumnie tekstu zwężać się wewnątrz siatki. | ES-CO: Permite que la columna de texto se reduzca dentro de la cuadrícula. */
@@ -467,7 +468,6 @@
     .day-row.selected { border-radius: 11px; background: #122441; box-shadow: inset 3px 0 #4f9cff, 0 8px 24px rgba(0,0,0,.14); }
     .day-date { background: #1a2e4a; }
     .day-row.selected .day-date { background: linear-gradient(145deg, #4b8ff6, #2875d8); }
-    .budget-track { background: #263751; }
     .expense-panel { min-width: 0; padding: var(--panel-padding); border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--surface); }
     .expense-panel .section-heading { border-bottom-color: var(--line); }
     .expense-item { border-bottom-color: rgba(142, 178, 225, .1); }
@@ -519,7 +519,7 @@
     .history-daily-date strong, .history-daily-country strong { font-size: 14px; }
     .history-daily-date small, .history-more-button { font-size: 12px; line-height: 1.6; }
     .day-place, .day-total b, .expense-title, .expense-amount b { font-size: 14px; }
-    .day-week, .day-total small, .expense-meta, .expense-rate, .expense-amount small, .edit-button, .paid-button, .delete-button { font-size: 12px; }
+    .day-week, .expense-meta, .expense-rate, .expense-amount small, .edit-button, .paid-button, .delete-button { font-size: 12px; }
     .history-airport-city { font-size: 14px; }
     .history-airport-code, .history-airport-country { font-size: 12px; }
     .history-route-plane .history-flight-duration { font-size: 11px; }
@@ -630,7 +630,6 @@
       .section-heading h2 { font-size: 22px; } /* PL: Zmniejsz nagłówki sekcji na telefonie. | ES-CO: Reduce los títulos de sección en móvil. */
       .day-row { grid-template-columns: 43px minmax(0,1fr) auto; gap: 9px; padding-inline: 5px; } /* PL: Dopasuj kolumny wiersza dnia do wąskiego ekranu. | ES-CO: Ajusta las columnas diarias al celular. */
       .day-total b { font-size: 11px; } /* PL: Zmniejsz kwotę dnia na wąskim ekranie. | ES-CO: Reduce el total diario en pantallas estrechas. */
-      .budget-track { width: 55px; } /* PL: Skróć pasek budżetu, aby nie wypychał tekstu. | ES-CO: Acorta la barra para que no desplace el texto. */
       .expense-item { grid-template-columns: 32px minmax(0,1fr) max-content; gap: 8px; } /* PL: Dopasuj kolumny kwoty i opisu na telefonie. | ES-CO: Ajusta las columnas de texto e importe en celular. */
       .form-grid { grid-template-columns: 1fr 1fr; } /* PL: Zachowaj dwie kolumny krótkich pól formularza. | ES-CO: Conserva dos columnas para campos cortos. */
       .expense-form, .dialog-head { padding: var(--panel-padding); }
@@ -847,12 +846,13 @@
 
         <!-- PL: Rozpocznij panel wydatków dla wybranego dnia. | ES-CO: Inicia el panel de gastos del día seleccionado. -->
         <section class="expense-panel" aria-labelledby="expensesTitle">
-          <!-- PL: Pokaż datę, miejsce i wykorzystanie budżetu. | ES-CO: Muestra fecha, destino y presupuesto usado. -->
+          <!-- PL: Pokaż datę, miejsce i sumę wydatków. | ES-CO: Muestra fecha, destino y total de gastos. -->
           <div class="section-heading">
             <div><h2 id="expensesTitle">Wydatki dnia</h2><p id="selectedDayTitle">Wybierz podróż</p></div>
-            <div class="expense-heading-actions"><span class="selected-day-label" id="dayBudgetLabel">0,00 PLN</span><button class="quiet-button" id="openDayDetails" type="button" hidden>Szczegóły dnia ↗</button></div>
+            <div class="expense-heading-actions"><span class="selected-day-label" id="dayTotalLabel">0,00 PLN</span><button class="quiet-button" id="openDayDetails" type="button" hidden>Szczegóły dnia ↗</button></div>
           </div>
           <!-- PL: Renderuj wydatki pobrane dla zalogowanego użytkownika. | ES-CO: Renderiza gastos consultados para la sesión activa. -->
+          <div class="expense-category-filters" id="expenseCategoryFilters" role="group" aria-label="Filtruj wydatki według kategorii" hidden></div>
           <ul class="expense-list" id="expenseList"></ul>
         <!-- PL: Zamknij panel wydatków. | ES-CO: Cierra el panel de gastos. -->
         </section>
@@ -953,7 +953,6 @@
           <div class="day-summary">
             <strong id="dayPageTotal">0,00 PLN</strong>
             <span id="dayPageCount">0 wydatków</span>
-            <span>Budżet <b id="dayPageBudget">0,00 PLN</b></span>
           </div>
         </header>
         <div class="day-page-grid">

@@ -72,7 +72,7 @@ Los nombres se mantienen como aparecen en el código. Las descripciones resumen 
 | `renderCharts()` | Genera los gráficos de gastos y sus controles. |
 | `setCategoryChartCenter()` | Actualiza el contenido central del gráfico por categoría. |
 | `renderDays()` | Dibuja los días del viaje y sus totales asociados. |
-| `renderExpenses()` | Dibuja la lista de gastos del día seleccionado. |
+| `renderExpenses()` | Dibuja los gastos del día seleccionado o todos los del viaje para la categoría elegida. |
 | `markClass()` | Determina la clase visual asociada a un marcador o estado de gasto. |
 | `openExpenseDialog()` | Abre el formulario para registrar un gasto nuevo. |
 | `openEditExpenseDialog()` | Abre el formulario precargado para editar un gasto existente. |

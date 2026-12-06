@@ -185,6 +185,7 @@ const expenseForm = document.querySelector('#expenseForm');
 const expenseDialog = document.querySelector('#expenseDialog');
 const dayList = document.querySelector('#dayList');
 const expenseList = document.querySelector('#expenseList');
+const expenseCategoryFilters = document.querySelector('#expenseCategoryFilters');
 const dayExpenseList = document.querySelector('#dayExpenseList');
 const overviewPage = document.querySelector('#overviewPage');
 const reservationsPage = document.querySelector('#reservationsPage');
@@ -237,6 +238,7 @@ let authInitialized = false;
 let pendingAuthSession = null;
 let hasPendingAuthEvent = false;
 let selectedDate = '';
+let selectedExpenseCategory = '';
 let activeMainView = 'overview';
 let rateRequest = 0;
 let currentRateDate = null;
@@ -280,9 +282,6 @@ function initialSelectedDate() {
 function destinationForDate(date) { return currentTrip?.days.find((day) => day.date === date)?.destination || currentTrip?.name || 'Podróż'; }
 // PL: Zwróć kraj dnia albo jego miejsce docelowe jako wartość zastępczą. | ES-CO: Devuelve el país del día o, como alternativa, su destino.
 function countryForDate(date) { return currentTrip?.days.find((day) => day.date === date)?.country || destinationForDate(date); }
-// PL: Zwróć budżet konkretnego dnia lub budżet domyślny wyjazdu. | ES-CO: Devuelve el presupuesto del día o el general del viaje.
-function dailyBudgetForDate(date) { return Number(currentTrip?.days.find((day) => day.date === date)?.dailyBudget ?? currentTrip?.dailyBudget ?? 0); }
-
 const countryAliases = [
   { code: 'pl', name: 'Polska', aliases: ['polska', 'poland', 'warszawa', 'warsaw'] },
   { code: 'jp', name: 'Japonia', aliases: ['japonia', 'japan', 'tokio', 'tokyo', 'fuji', 'fujiyoshida', 'kioto', 'kyoto', 'osaka', 'kumamoto', 'narita', 'itami'] },
@@ -524,6 +523,7 @@ async function loadPersonalTravelHistory(ownerId, force = false) {
 
 // PL: Załaduj podróże i ich dni dla bieżącego użytkownika. | ES-CO: Carga viajes y días del usuario autenticado.
 async function loadTrips() {
+  selectedExpenseCategory = '';
   if (!currentUser) { trips = []; currentTrip = null; expenses = []; expensesLoading = false; personalTravelHistory = { flights: [], stays: [], poland: null, dailyLocations: [] }; personalHistoryOwnerId = null; renderAuthState(); render(); return; }
   const ownerId = currentUser.id;
   expenses = [];
@@ -1120,6 +1120,7 @@ function openDayPage(date) {
 function selectDay(date) {
   if (!datesInTrip().includes(date)) return;
   selectedDate = date;
+  selectedExpenseCategory = '';
   renderDays();
   renderExpenses();
 }
@@ -1150,7 +1151,6 @@ async function renderDayPage() {
   dayPageCount.textContent = expensesLoading ? 'Wczytywanie…' : `${dayCount} ${dayCount === 1 ? 'wydatek' : 'wydatków'}`;
   dayPageTotal.classList.toggle('loading-shimmer', expensesLoading);
   dayPageCount.classList.toggle('loading-shimmer', expensesLoading);
-  document.querySelector('#dayPageBudget').textContent = money(dailyBudgetForDate(selectedDate));
   dayMapElement.hidden = !coordinates;
   if (!coordinates) {
     if (leafletMap) { leafletMap.remove(); leafletMap = null; dayMapMarker = null; }
@@ -1393,13 +1393,17 @@ function renderCharts() {
     };
     button.addEventListener('pointerenter', highlight);
     button.addEventListener('focus', highlight);
-    button.addEventListener('click', highlight);
+    button.addEventListener('click', () => {
+      selectedExpenseCategory = expenseCategories[Number(button.dataset.categoryIndex)];
+      renderExpenses();
+      highlight();
+    });
     button.addEventListener('pointerleave', clearHighlight);
     button.addEventListener('blur', clearHighlight);
   });
 }
 
-// PL: Zbuduj listę dni z sumą PLN i wykorzystaniem budżetu dziennego. | ES-CO: Construye la lista de días con totales y uso del presupuesto.
+// PL: Zbuduj listę dni z sumą PLN. | ES-CO: Construye la lista de días con su total en PLN.
 // PL: Zrenderuj listę dni i przypisanych do nich kwot. | ES-CO: Renderiza la lista de días y sus importes asociados.
 function renderDays() {
   // PL: Pokaż pierwszy import, gdy konto nie ma jeszcze wyjazdu. | ES-CO: Invita a importar el primer viaje cuando aún no existe.
@@ -1409,7 +1413,7 @@ function renderDays() {
       : '<div class="empty-state"><strong>Brak podróży</strong><p>Nie ma jeszcze podróży przypisanych do tego konta.</p></div>';
     return;
   }
-  // PL: Wygeneruj każdy dzień z daty, destynacji, liczby wydatków i paska budżetu. | ES-CO: Genera cada día con fecha, destino, cantidad de gastos y barra de presupuesto.
+  // PL: Wygeneruj każdy dzień z datą, destynacją, liczbą wydatków i sumą. | ES-CO: Genera cada día con fecha, destino, cantidad de gastos y total.
   dayList.innerHTML = datesInTrip().map((date) => {
     // PL: Oblicz sumę wydatków dnia. | ES-CO: Calcula el total gastado ese día.
     const total = dayTotal(date);
@@ -1421,13 +1425,10 @@ function renderDays() {
     const weekday = new Intl.DateTimeFormat('pl-PL', { weekday: 'short' }).format(day).replace('.', '');
     // PL: Pobierz skróconą polską nazwę miesiąca. | ES-CO: Obtén la abreviatura polaca del mes.
     const month = new Intl.DateTimeFormat('pl-PL', { month: 'short' }).format(day).replace('.', '');
-    // PL: Ogranicz pasek do stu procent nawet po przekroczeniu budżetu. | ES-CO: Limita la barra a cien por ciento incluso si se excede el presupuesto.
-    const dailyBudget = dailyBudgetForDate(date);
-    const percentage = dailyBudget > 0 ? Math.min(100, Math.max(0, total / dailyBudget * 100)) : 0;
     // PL: Zwróć dostępny przycisk dnia z bezpiecznymi wartościami tekstowymi. | ES-CO: Devuelve un botón por día con valores de texto controlados.
     const countMarkup = expensesLoading ? '<span class="loading-shimmer">…</span>' : `${count} ${count === 1 ? 'wydatek' : 'wydatków'}`;
     const totalMarkup = expensesLoading ? '<b class="loading-shimmer">…</b>' : `<b>${money(total)}</b>`;
-    return `<button class="day-row${date === selectedDate ? ' selected' : ''}" type="button" data-date="${date}" aria-pressed="${date === selectedDate}"><span class="day-date"><b>${day.getDate()}</b><small>${month}</small></span><span><span class="day-place-line">${countryFlagMarkup(countryForDate(date))}<span class="day-place">${escapeHTML(destinationForDate(date))}</span></span><span class="day-week">${weekday} · ${countMarkup}</span></span><span class="day-total">${totalMarkup}<small>z ${formatter.format(dailyBudget)} PLN</small><span class="budget-track"${expensesLoading ? ' hidden' : ''}><span style="width:${percentage}%"></span></span></span></button>`;
+    return `<button class="day-row${date === selectedDate ? ' selected' : ''}" type="button" data-date="${date}" aria-pressed="${date === selectedDate}"><span class="day-date"><b>${day.getDate()}</b><small>${month}</small></span><span><span class="day-place-line">${countryFlagMarkup(countryForDate(date))}<span class="day-place">${escapeHTML(destinationForDate(date))}</span></span><span class="day-week">${weekday} · ${countMarkup}</span></span><span class="day-total">${totalMarkup}</span></button>`;
   }).join('');
   // PL: Obsłuż wybór dnia i odśwież jego podsumowanie bez przeładowania. | ES-CO: Maneja la selección del día y actualiza el detalle sin recargar.
   dayList.querySelectorAll('[data-date]').forEach((button) => button.addEventListener('click', () => {
@@ -1447,45 +1448,69 @@ function markClass(category) {
   return '';
 }
 
-// PL: Pokaż wydatki i budżet wybranego dnia. | ES-CO: Muestra gastos y presupuesto del día.
+// PL: Pokaż wydatki i sumę wybranego dnia. | ES-CO: Muestra gastos y total del día.
 // PL: Wyświetl wydatki bieżącej podróży lub wybranego dnia. | ES-CO: Muestra los gastos del viaje actual o del día seleccionado.
 function renderExpenses() {
   const current = dayExpenses(selectedDate).sort((a, b) => b.createdAt - a.createdAt);
   if (expensesLoading) {
+    expenseCategoryFilters.hidden = true;
     openDayDetailsButton.hidden = !currentTrip;
     document.querySelector('#selectedDayTitle').textContent = currentTrip && selectedDate ? `${dateLabel(selectedDate)} · ${destinationForDate(selectedDate)}` : 'Wczytywanie podróży…';
-    document.querySelector('#dayBudgetLabel').textContent = 'Wczytywanie…';
-    document.querySelector('#dayBudgetLabel').classList.add('loading-shimmer');
+    document.querySelector('#dayTotalLabel').textContent = 'Wczytywanie…';
+    document.querySelector('#dayTotalLabel').classList.add('loading-shimmer');
     const loading = '<li class="loading-state"><span class="loading-spinner" aria-hidden="true"></span><span>Wczytywanie wydatków…</span></li>';
     expenseList.innerHTML = loading;
     dayExpenseList.innerHTML = loading;
     return;
   }
-  document.querySelector('#dayBudgetLabel').classList.remove('loading-shimmer');
+  document.querySelector('#dayTotalLabel').classList.remove('loading-shimmer');
   if (!currentTrip || !selectedDate) {
+    expenseCategoryFilters.hidden = true;
+    expenseCategoryFilters.innerHTML = '';
+    selectedExpenseCategory = '';
     openDayDetailsButton.hidden = true;
+    document.querySelector('#expensesTitle').textContent = 'Wydatki dnia';
     document.querySelector('#selectedDayTitle').textContent = 'Wybierz podróż';
-    document.querySelector('#dayBudgetLabel').textContent = '0,00 PLN';
+    document.querySelector('#dayTotalLabel').textContent = '0,00 PLN';
     const empty = '<li class="empty-state"><strong>Brak wybranej podróży</strong><p>Zaimportuj arkusz lub wybierz wyjazd z listy.</p></li>';
     expenseList.innerHTML = empty;
     dayExpenseList.innerHTML = empty;
     return;
   }
-  const dailyBudget = dailyBudgetForDate(selectedDate);
-  openDayDetailsButton.hidden = false;
-  document.querySelector('#selectedDayTitle').textContent = `${dateLabel(selectedDate)} · ${destinationForDate(selectedDate)}`;
-  document.querySelector('#dayBudgetLabel').textContent = `${formatter.format(dayTotal(selectedDate))} / ${formatter.format(dailyBudget)} PLN`;
+  const categories = [...expenseCategories, ...new Set(expenses.map((item) => item.category).filter((category) => category && !expenseCategories.includes(category)))];
+  const filterOptions = [{ category: '', label: 'Wszystkie', count: expenses.length }, ...categories.map((category) => ({
+    category,
+    label: category,
+    count: expenses.filter((item) => item.category === category).length,
+  }))];
+  expenseCategoryFilters.hidden = false;
+  expenseCategoryFilters.innerHTML = filterOptions.map(({ category, label, count }) => `<button class="expense-category-filter" type="button" data-expense-category="${escapeHTML(category)}" aria-pressed="${selectedExpenseCategory === category}"><span>${escapeHTML(label)}</span><span class="expense-category-count">${count}</span></button>`).join('');
+  expenseCategoryFilters.querySelectorAll('[data-expense-category]').forEach((button) => button.addEventListener('click', () => {
+    selectedExpenseCategory = button.dataset.expenseCategory || '';
+    renderExpenses();
+  }));
+  const categoryView = selectedExpenseCategory !== '';
+  const visibleExpenses = (categoryView ? expenses.filter((item) => item.category === selectedExpenseCategory) : current).sort((a, b) => b.createdAt - a.createdAt);
+  openDayDetailsButton.hidden = categoryView;
+  document.querySelector('#expensesTitle').textContent = categoryView ? `Wydatki: ${selectedExpenseCategory}` : 'Wydatki dnia';
+  document.querySelector('#selectedDayTitle').textContent = categoryView
+    ? `Cała podróż · ${visibleExpenses.length} ${visibleExpenses.length === 1 ? 'wydatek' : 'wydatków'}`
+    : `${dateLabel(selectedDate)} · ${destinationForDate(selectedDate)}`;
+  document.querySelector('#dayTotalLabel').textContent = `${formatter.format(categoryView ? visibleExpenses.reduce((sum, item) => sum + Number(item.plnAmount), 0) : dayTotal(selectedDate))} PLN`;
   const empty = '<li class="empty-state"><strong>Dzień czeka na pierwszy wydatek</strong><p>Dodaj jedzenie, transport lub inny koszt z tego dnia.</p><button class="primary-button" data-add-expense type="button">＋ Dodaj wydatek</button></li>';
-  const markup = current.length ? current.map((item) => {
+  const renderExpenseItems = (items, emptyMarkup) => items.length ? items.map((item) => {
     const mark = (item.category || 'Inne').slice(0, 1).toUpperCase();
     const rateFormatter = new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     const rateText = `1 ${item.currency} = ${rateFormatter.format(Number(item.rate))} PLN`;
     const pending = item.status === 'Płatne w Hotelu' || item.status === 'Nieopłacone';
     const paidAction = pending ? `<button class="paid-button" type="button" data-paid="${escapeHTML(item.id)}" ${savingExpenseIds.has(item.id) ? 'disabled' : ''}>${savingExpenseIds.has(item.id) ? 'Zapisywanie…' : '✓ Oznacz jako opłacone'}</button>` : '';
     return `<li class="expense-item"><span class="category-mark ${markClass(item.category)}" aria-hidden="true">${escapeHTML(mark)}</span><span class="expense-copy"><span class="expense-title-line">${countryFlagMarkup(countryForDate(item.date))}<span class="expense-title">${escapeHTML(item.description)}</span></span><span class="expense-meta">${escapeHTML(item.category)} · ${escapeHTML(item.status || 'W Podróży')} · ${escapeHTML(item.payment || 'Nie podano')}</span><span class="expense-rate">${escapeHTML(rateText)}</span></span><span class="expense-amount"><b>${money(item.plnAmount)}</b><small>${localMoney(item.amount, item.currency)}</small></span><span class="expense-actions">${paidAction}<button class="edit-button" type="button" data-edit="${escapeHTML(item.id)}" aria-label="Edytuj: ${escapeHTML(item.description)}">Edytuj</button><button class="delete-button" type="button" data-delete="${escapeHTML(item.id)}" aria-label="Usuń: ${escapeHTML(item.description)}">Usuń</button></span></li>`;
-  }).join('') : empty;
+  }).join('') : emptyMarkup;
+  const markup = renderExpenseItems(visibleExpenses, categoryView
+    ? `<li class="empty-state"><strong>Brak wydatków: ${escapeHTML(selectedExpenseCategory)}</strong><p>W tej podróży nie ma wydatków w tej kategorii.</p></li>`
+    : empty);
   expenseList.innerHTML = markup;
-  dayExpenseList.innerHTML = markup;
+  dayExpenseList.innerHTML = renderExpenseItems(current, empty);
   [expenseList, dayExpenseList].forEach((list) => {
     list.querySelectorAll('[data-delete]').forEach((button) => button.addEventListener('click', () => deleteExpense(button.dataset.delete)));
     list.querySelectorAll('[data-paid]').forEach((button) => button.addEventListener('click', () => markExpensePaid(button.dataset.paid, button)));
@@ -1982,6 +2007,7 @@ expenseForm.addEventListener('submit', saveExpense);
 // PL: Przełącz aktywny wyjazd i pobierz wyłącznie jego dziennik. | ES-CO: Cambia el viaje activo y consulta solo sus gastos.
 tripSelector.addEventListener('change', async () => {
   showOverview();
+  selectedExpenseCategory = '';
   // PL: Wybierz rekord podróży znany bieżącej sesji. | ES-CO: Selecciona un viaje visible para esta sesión.
   currentTrip = trips.find((trip) => trip.id === tripSelector.value) || null;
   // PL: Ustaw pierwszą lub dzisiejszą datę w nowym wyjeździe. | ES-CO: Selecciona la fecha inicial o de hoy del nuevo viaje.
